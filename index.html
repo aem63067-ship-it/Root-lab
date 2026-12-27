@@ -29,6 +29,20 @@ footer{padding:32px 0;border-top:1px solid var(--line);color:var(--muted);font-s
 .details-inner ul{padding-left:19px;margin:8px 0 0}
 .details-inner li{padding:3px 0}
 
+
+/* Winter atmosphere + extra motion */
+#snowfall{position:fixed;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+ .hero h1,.section-head h2,.order h2{animation:softGlow 5s ease-in-out infinite alternate}
+ .service,.step,.empty-review,.order{transition:transform .35s ease,box-shadow .35s ease,border-color .35s ease}
+ .service:hover,.step:hover{transform:translateY(-5px);box-shadow:0 18px 48px #8e6cff20;border-color:#7656a8}
+ .btn{transition:transform .2s ease,filter .2s ease,box-shadow .2s ease}
+ .btn:hover{transform:translateY(-2px);filter:brightness(1.12);box-shadow:0 10px 28px #8b5cf633}
+ section{animation:sectionIn .7s both}
+}
+@keyframes softGlow{from{text-shadow:0 0 0 transparent}to{text-shadow:0 0 22px #b99aff44}}
+@keyframes sectionIn{from{opacity:.82}to{opacity:1}}
+
 </style>
 </head>
 <body>
@@ -93,5 +107,46 @@ document.querySelectorAll('.info-btn').forEach(btn=>btn.addEventListener('click'
 
 document.querySelectorAll('.choose').forEach(b=>b.addEventListener('click',()=>{const s=document.getElementById('service');const map={'Базовый Root':0,'Root «Под ключ»':1,'Восстановление телефона':2,'Кастомная прошивка / TWRP':3};s.selectedIndex=map[b.dataset.service]+1;document.getElementById('order').scrollIntoView({behavior:'smooth'});}));
 document.getElementById('requestForm').addEventListener('submit',e=>{e.preventDefault();if(!e.currentTarget.reportValidity())return;document.getElementById('formMsg').classList.add('show');});
+
+// Interactive snowfall: flakes fall, bounce softly on visible content and can be swiped away.
+(()=>{
+ const canvas=document.createElement('canvas');canvas.id='snowfall';canvas.setAttribute('aria-hidden','true');
+ document.body.appendChild(canvas);
+ const ctx=canvas.getContext('2d'); if(!ctx)return;
+ let w=0,h=0,dpr=1,flakes=[],last=0;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function resize(){dpr=Math.min(devicePixelRatio||1,2);w=innerWidth;h=innerHeight;canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+'px';canvas.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);}
+ addEventListener('resize',resize,{passive:true});resize();
+ const count=reduced?0:Math.min(95,Math.floor(w/9));
+ function add(){flakes.push({x:Math.random()*w,y:-8-Math.random()*h*.3,r:1+Math.random()*2.5,v:.55+Math.random()*1.25,dx:(Math.random()-.5)*.45,a:Math.random()*6.28,da:(Math.random()-.5)*.035,settled:false});}
+ for(let i=0;i<count;i++){add();flakes[i].y=Math.random()*h;}
+ let targets=[];
+ function getTargets(){targets=[...document.querySelectorAll('h1,h2,.service,.step,.order,.empty-review')].map(el=>{let r=el.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom};}).filter(r=>r.b>0&&r.t<h);}
+ let targetTimer=0;
+ function frame(t){
+  if(t-last>34){last=t;ctx.clearRect(0,0,w,h);getTargets();
+   if(flakes.length<count)add();
+   for(let i=flakes.length-1;i>=0;i--){
+    const f=flakes[i]; if(!f.settled){f.x+=f.dx+Math.sin(f.a)*.25;f.y+=f.v;f.a+=f.da;
+     const hit=targets.find(r=>f.x>r.l&&f.x<r.r&&f.y+f.r>=r.t&&f.y<r.t+5);
+     if(hit){f.y=hit.t-f.r;f.settled=true;}
+    }
+    ctx.beginPath();ctx.fillStyle='rgba(255,255,255,'+(f.settled?.78:.7)+')';ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();
+    if(f.y>h+10||f.x<-10||f.x>w+10)flakes.splice(i,1);
+   }
+  }
+  requestAnimationFrame(frame);
+ }
+ if(!reduced)requestAnimationFrame(frame);
+ let pointer=null;
+ addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY};},{passive:true});
+ addEventListener('pointermove',e=>{if(!pointer)return;const x=e.clientX,y=e.clientY;
+   flakes=flakes.filter(f=>Math.hypot(f.x-x,f.y-y)>30);
+   pointer={x,y};
+ },{passive:true});
+ addEventListener('pointerup',()=>pointer=null,{passive:true});
+ addEventListener('pointercancel',()=>pointer=null,{passive:true});
+})();
+
 </script>
 </body></html>
